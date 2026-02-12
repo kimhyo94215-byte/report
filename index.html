@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>공문서 작성 및 미리보기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+            color: #333;
+        }
+
+        /* A4 Preview Styling */
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 20mm;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+            position: relative;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .doc-header {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            letter-spacing: 5px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+
+        .approval-table {
+            border-collapse: collapse;
+            float: right;
+            margin-bottom: 20px;
+        }
+
+        .approval-table td {
+            border: 1px solid #000;
+            width: 70px;
+            height: 80px;
+            text-align: center;
+            vertical-align: middle;
+            font-size: 12px;
+        }
+
+        .approval-table .title {
+            height: 25px;
+            background-color: #f9f9f9;
+        }
+
+        .doc-info-grid {
+            display: grid;
+            grid-template-columns: 80px 1fr 80px 1fr;
+            gap: 5px;
+            margin-bottom: 20px;
+            clear: both;
+        }
+
+        .doc-label { font-weight: bold; }
+
+        .content-area {
+            min-height: 400px;
+            margin-top: 30px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .attachment-area {
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        .footer-info {
+            position: absolute;
+            bottom: 20mm;
+            left: 20mm;
+            right: 20mm;
+            border-top: 1px solid #ccc;
+            padding-top: 10px;
+            font-size: 13px;
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            #preview-container, #preview-container * { visibility: visible; }
+            #preview-container {
+                position: absolute;
+                left: 0;
+                top: 0;
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+            }
+            .no-print { display: none; }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #999; }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-800 text-white p-4 shadow-md no-print">
+        <h1 class="text-xl font-bold flex items-center">
+            <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            공문서 작성 시스템
+        </h1>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex flex-1 overflow-hidden no-print">
+        <!-- Left: Form -->
+        <section class="w-1/2 p-6 overflow-y-auto border-r bg-white">
+            <h2 class="text-lg font-bold mb-4 border-b pb-2">문서 정보 입력</h2>
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">기관/부서명</label>
+                        <input type="text" id="input-org" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="예: 미래전략본부 디지털혁신팀">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">문서번호</label>
+                        <input type="text" id="input-docNo" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="예: 디지털-1234">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">시행일자</label>
+                        <input type="date" id="input-date" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">공개구분</label>
+                        <select id="input-public" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border">
+                            <option value="공개">공개</option>
+                            <option value="부분공개">부분공개</option>
+                            <option value="비공개">비공개</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">수신</label>
+                        <input type="text" id="input-receiver" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="수신자명">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">참조</label>
+                        <input type="text" id="input-cc" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="참조자명">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">제목</label>
+                    <input type="text" id="input-title" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border font-bold" placeholder="문서 제목을 입력하세요">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">본문</label>
+                    <textarea id="input-body" rows="8" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="본문 내용을 입력하세요..."></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">붙임</label>
+                    <textarea id="input-attach" rows="2" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="1. 관련 서류 1부."></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">담당자</label>
+                        <input type="text" id="input-manager" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="성함">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">연락처</label>
+                        <input type="text" id="input-contact" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="010-0000-0000">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">결재자 1 (직위)</label>
+                        <input type="text" id="input-app1" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="팀장">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">결재자 2 (직위)</label>
+                        <input type="text" id="input-app2" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm p-2 border" placeholder="본부장">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right: Preview -->
+        <section class="w-1/2 p-6 overflow-y-auto bg-gray-200 flex justify-center">
+            <div id="preview-container" class="a4-page">
+                <div id="view-org" class="doc-header">기 관 명 입 력</div>
+
+                <table class="approval-table">
+                    <tr>
+                        <td rowspan="2" class="w-6 bg-gray-50 text-[10px]">결<br><br>재</td>
+                        <td class="title" id="view-app1-title">담당</td>
+                        <td class="title" id="view-app2-title">결재자</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                </table>
+
+                <div class="doc-info-grid text-sm mt-4">
+                    <div class="doc-label">수신</div>
+                    <div id="view-receiver">: 수신자</div>
+                    <div class="doc-label">시행일자</div>
+                    <div id="view-date">: 202X. XX. XX.</div>
+                    
+                    <div class="doc-label">참조</div>
+                    <div id="view-cc">: 참조자</div>
+                    <div class="doc-label">문서번호</div>
+                    <div id="view-docNo">: 제 0000 호</div>
+                </div>
+
+                <div class="mb-4 border-b-2 border-gray-800 pb-2">
+                    <span class="font-bold">제 목 : </span>
+                    <span id="view-title" class="font-bold text-lg">제목을 입력하세요</span>
+                </div>
+
+                <div id="view-body" class="content-area">
+                    본문 내용이 여기에 표시됩니다.
+                </div>
+
+                <div id="view-attach-container" class="attachment-area">
+                    <div class="font-bold">붙임</div>
+                    <div id="view-attach" class="pl-4">없음.</div>
+                </div>
+
+                <div class="footer-info">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            담당자 : <span id="view-manager">OOO</span> &nbsp;&nbsp; 
+                            연락처 : <span id="view-contact">010-0000-0000</span>
+                        </div>
+                        <div>
+                            공개구분 : <span id="view-public">공개</span>
+                        </div>
+                    </div>
+                    <div class="mt-2 text-center font-bold text-gray-400">
+                        본 문서는 공식적인 효력을 가지는 문서 양식입니다.
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer Controls -->
+    <footer class="bg-white border-t p-4 no-print shadow-inner">
+        <div class="max-w-4xl mx-auto flex justify-center gap-4">
+            <button onclick="saveToStorage()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition shadow-sm flex items-center">
+                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                저장 (임시)
+            </button>
+            <button onclick="downloadDoc()" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition shadow-sm flex items-center">
+                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                워드파일 (.doc)
+            </button>
+            <button onclick="window.print()" class="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition shadow-sm flex items-center">
+                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                PDF 인쇄
+            </button>
+            <button onclick="resetForm()" class="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition shadow-sm flex items-center">
+                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                초기화
+            </button>
+        </div>
+    </footer>
+
+    <!-- Success Toast -->
+    <div id="toast" class="fixed bottom-20 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-4 py-2 rounded-lg opacity-0 transition-opacity duration-300 pointer-events-none">
+        저장되었습니다.
+    </div>
+
+    <script>
+        const inputs = [
+            'org', 'docNo', 'date', 'public', 'receiver', 'cc', 'title', 'body', 'attach', 'manager', 'contact', 'app1', 'app2'
+        ];
+
+        // Initialize and setup event listeners
+        window.onload = () => {
+            loadFromStorage();
+            
+            inputs.forEach(id => {
+                const el = document.getElementById(`input-${id}`);
+                el.addEventListener('input', () => {
+                    updatePreview(id, el.value);
+                });
+            });
+        };
+
+        function updatePreview(id, value) {
+            const view = document.getElementById(`view-${id}`);
+            if (!view) {
+                // Special cases for elements with different view IDs or logic
+                if (id === 'app1') document.getElementById('view-app1-title').innerText = value || '담당';
+                if (id === 'app2') document.getElementById('view-app2-title').innerText = value || '결재자';
+                return;
+            }
+
+            if (id === 'date') {
+                view.innerText = value ? `: ${value.replace(/-/g, '. ')}.` : ': 202X. XX. XX.';
+            } else if (id === 'attach') {
+                view.innerText = value || '없음.';
+                document.getElementById('view-attach-container').style.display = value ? 'block' : 'none';
+            } else if (id === 'org') {
+                view.innerText = value.split('').join(' ') || '기 관 명 입 력';
+            } else {
+                view.innerText = (id === 'docNo' || id === 'receiver' || id === 'cc') ? `: ${value}` : value;
+            }
+        }
+
+        function saveToStorage() {
+            const data = {};
+            inputs.forEach(id => {
+                data[id] = document.getElementById(`input-${id}`).value;
+            });
+            localStorage.setItem('official_doc_draft', JSON.stringify(data));
+            showToast('데이터가 브라우저에 임시 저장되었습니다.');
+        }
+
+        function loadFromStorage() {
+            const saved = localStorage.getItem('official_doc_draft');
+            if (saved) {
+                const data = JSON.parse(saved);
+                inputs.forEach(id => {
+                    if (data[id]) {
+                        const el = document.getElementById(`input-${id}`);
+                        el.value = data[id];
+                        updatePreview(id, data[id]);
+                    }
+                });
+            }
+        }
+
+        function resetForm() {
+            if (confirm('작성 중인 내용을 모두 초기화하시겠습니까?')) {
+                inputs.forEach(id => {
+                    const el = document.getElementById(`input-${id}`);
+                    el.value = (id === 'public') ? '공개' : '';
+                    updatePreview(id, el.value);
+                });
+                localStorage.removeItem('official_doc_draft');
+                showToast('초기화되었습니다.');
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.opacity = '1';
+            setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+        }
+
+        function downloadDoc() {
+            const title = document.getElementById('input-title').value || '공문서';
+            const content = document.getElementById('preview-container').innerHTML;
+            
+            // Basic styles for Word export
+            const styles = `
+                <style>
+                    body { font-family: 'Malgun Gothic', 'Arial'; }
+                    .a4-page { width: 100%; padding: 20px; }
+                    .doc-header { text-align: center; font-size: 24pt; font-weight: bold; }
+                    .approval-table { border-collapse: collapse; float: right; }
+                    .approval-table td { border: 1px solid black; width: 60pt; text-align: center; }
+                    .doc-info-grid { width: 100%; }
+                    .content-area { min-height: 300pt; margin-top: 20pt; }
+                </style>
+            `;
+            
+            const html = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'>${styles}</head>
+                <body><div class="a4-page">${content}</div></body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', html], {
+                type: 'application/msword'
+            });
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${title}.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
